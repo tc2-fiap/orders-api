@@ -15,7 +15,7 @@ Sobe este serviço mais seu próprio Postgres e RabbitMQ. API em `localhost:8084
 
 ## Rodar como parte do sistema
 
-Implantado pelo chart Helm [`orchestration`](https://github.com/tc2-fiap/orchestration) junto com os outros quatro serviços de backend e o frontend — ver [`../orchestration/README.pt-BR.md`](../orchestration/README.pt-BR.md). Acessado pelo Ingress compartilhado em `/api/orders/*` e `/api/library`.
+Implantado pelo chart Helm [`orchestration`](https://github.com/tc2-fiap/orchestration) junto com os outros serviços e o frontend — ver [`../orchestration/README.pt-BR.md`](../orchestration/README.pt-BR.md). Acessado pelo API Gateway Kong (a entrada única) em `/api/orders/*` e `/api/library`.
 
 ## O que tem aqui
 
