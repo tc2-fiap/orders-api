@@ -2,6 +2,7 @@ using FiapGames.Orders.Api.Application.Abstractions;
 using FiapGames.Orders.Api.Application.Dtos;
 using FiapGames.Orders.Api.Domain;
 using FiapGames.Shared.Kernel.Pagination;
+using FiapGames.Shared.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 
 namespace FiapGames.Orders.Api.Infrastructure.Persistence;
@@ -104,7 +105,7 @@ public sealed class OrderRepository : IOrderRepository
         if (to.HasValue)
             query = query.Where(o => o.CreatedAtUtc <= to.Value);
         if (!string.IsNullOrWhiteSpace(orderId))
-            query = query.Where(o => EF.Functions.ILike(o.Id.ToString(), $"%{orderId}%"));
+            query = query.Where(o => EF.Functions.ILike(o.Id.ToString(), $"%{LikePattern.Escape(orderId)}%", LikePattern.EscapeCharacter));
         if (userIds is not null)
             query = query.Where(o => userIds.Contains(o.UserId));
         if (gameIds is not null)
