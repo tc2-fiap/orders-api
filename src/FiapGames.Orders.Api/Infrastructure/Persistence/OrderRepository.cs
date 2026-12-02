@@ -44,6 +44,9 @@ public sealed class OrderRepository : IOrderRepository
         return new PagedResult<LibraryItemResponse>(items, totalCount, request.Page ?? 1, request.PageSize ?? 10);
     }
 
+    public Task<bool> HasPurchasedAsync(Guid userId, Guid gameId, CancellationToken cancellationToken = default) =>
+        _context.OrderItems.AnyAsync(i => i.UserId == userId && i.GameId == gameId && i.Status == OrderStatus.Paid, cancellationToken);
+
     public async Task<OrderItem?> GetOwnedLibraryItemAsync(Guid userId, Guid gameId, CancellationToken cancellationToken = default) =>
         await _context.OrderItems.FirstOrDefaultAsync(
             i => i.UserId == userId && i.GameId == gameId && i.Status == OrderStatus.Paid && i.RemovedFromLibraryAtUtc == null,

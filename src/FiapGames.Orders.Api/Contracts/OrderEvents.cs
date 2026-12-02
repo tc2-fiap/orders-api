@@ -13,3 +13,8 @@ public enum PaymentStatus
 public sealed record OrderPlacedEvent(Guid OrderId, Guid UserId, IReadOnlyList<Guid> GameIds, decimal TotalPrice);
 
 public sealed record PaymentProcessedEvent(Guid OrderId, Guid UserId, PaymentStatus Status);
+
+// Published by orders-api once, when an order actually becomes Paid (a duplicate or late PaymentProcessedEvent that
+// changes nothing publishes nothing). Consumed by catalog-api only to turn the "bought it" tag on the user's existing
+// reviews of those games (notes.md 109). Not part of the purchase flow itself: nothing in it waits for this event.
+public sealed record OrderPaidEvent(Guid OrderId, Guid UserId, IReadOnlyList<Guid> GameIds);

@@ -11,12 +11,14 @@ namespace FiapGames.Orders.Api.Infrastructure.Messaging;
 public sealed class PaymentProcessedConsumer : IConsumer<PaymentProcessedEvent>
 {
     private readonly OrdersDbContext _context;
+    private readonly IPublishEndpoint _publishEndpoint;
     private readonly IOrderStatusBroadcaster _broadcaster;
     private readonly ILogger<PaymentProcessedConsumer> _logger;
 
-    public PaymentProcessedConsumer(OrdersDbContext context, IOrderStatusBroadcaster broadcaster, ILogger<PaymentProcessedConsumer> logger)
+    public PaymentProcessedConsumer(OrdersDbContext context, IPublishEndpoint publishEndpoint, IOrderStatusBroadcaster broadcaster, ILogger<PaymentProcessedConsumer> logger)
     {
         _context = context;
+        _publishEndpoint = publishEndpoint;
         _broadcaster = broadcaster;
         _logger = logger;
     }
@@ -62,6 +64,12 @@ public sealed class PaymentProcessedConsumer : IConsumer<PaymentProcessedEvent>
                 message.Status, message.OrderId, order.Status);
             return;
         }
+
+        // Tell catalog-api the games were bought, so a review the user wrote before buying turns from "has not bought"
+        // to "bought". Published through the bus outbox, so it commits atomically with the order becoming Paid, and
+        // only when the transition really happened (a replayed event never gets here).
+        if (order.Status == OrderStatus.Paid)
+            await _publishEndpoint.Publish(new OrderPaidEvent(order.Id, order.UserId, order.Items.Select(i => i.GameId).ToList()), context.CancellationToken);
 
         await _context.SaveChangesAsync(context.CancellationToken);
 

@@ -291,4 +291,15 @@ public class OrderServiceTests
 
         Assert.Equal(2, result.Items.Count);
     }
+
+    [Fact]
+    public async Task HasPurchasedAsync_AsksTheRepositoryAboutThatUserAndGame()
+    {
+        var userId = Guid.NewGuid();
+        var gameId = Guid.NewGuid();
+        _repository.HasPurchasedAsync(userId, gameId, Arg.Any<CancellationToken>()).Returns(true);
+
+        Assert.True(await _sut.HasPurchasedAsync(userId, gameId));
+        Assert.False(await _sut.HasPurchasedAsync(Guid.NewGuid(), gameId));
+    }
 }

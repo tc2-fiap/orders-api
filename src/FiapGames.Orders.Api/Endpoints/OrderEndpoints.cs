@@ -62,6 +62,19 @@ public static class OrderEndpoints
             return Results.Ok(result);
         }).RequireAuthorization(p => p.RequireRole("Admin"));
 
+        // Service-to-service use by catalog-api (with the caller's own token): did *this user* buy that game? The user
+        // is the token's, never a parameter, so nobody can ask about someone else.
+        group.MapGet("/purchased/{gameId:guid}", async (
+            Guid gameId,
+            IOrderService service,
+            HttpContext httpContext,
+            CancellationToken cancellationToken) =>
+        {
+            var userId = GetUserId(httpContext.User);
+            var purchased = await service.HasPurchasedAsync(userId, gameId, cancellationToken);
+            return Results.Ok(new { purchased });
+        });
+
         group.MapGet("/{id:guid}", async (Guid id, IOrderService service, HttpContext httpContext, CancellationToken cancellationToken) =>
         {
             var userId = GetUserId(httpContext.User);

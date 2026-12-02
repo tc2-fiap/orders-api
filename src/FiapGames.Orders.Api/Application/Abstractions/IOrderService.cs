@@ -12,6 +12,9 @@ public interface IOrderService
 
     Task<PagedResult<LibraryItemResponse>> GetLibraryAsync(Guid userId, PagedRequest request, CancellationToken cancellationToken = default);
 
+    /// <summary>Whether the user bought the game (a Paid order exists, even if they removed it from their library). catalog-api uses it to tag reviews.</summary>
+    Task<bool> HasPurchasedAsync(Guid userId, Guid gameId, CancellationToken cancellationToken = default);
+
     Task<Result> RemoveFromLibraryAsync(Guid userId, Guid gameId, CancellationToken cancellationToken = default);
 
     Task<PagedResult<OrderResponse>> GetMyOrdersAsync(Guid userId, PagedRequest request, CancellationToken cancellationToken = default);

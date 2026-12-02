@@ -13,6 +13,12 @@ public interface IOrderRepository : IRepository<Order>
     // already removed — so the caller can mutate it (RemoveFromLibrary)
     // and have SaveChangesAsync persist the change. Null if the user
     // doesn't currently own that game in their library.
+    /// <summary>
+    /// True when the user has a <b>Paid</b> order item for the game, whether or not they later removed it from their
+    /// library: removing it is a visibility choice, never a refund (notes.md 54), so it does not un-buy the game.
+    /// </summary>
+    Task<bool> HasPurchasedAsync(Guid userId, Guid gameId, CancellationToken cancellationToken = default);
+
     Task<OrderItem?> GetOwnedLibraryItemAsync(Guid userId, Guid gameId, CancellationToken cancellationToken = default);
 
     // Of the given game ids, the subset the user already owns (Paid) or has

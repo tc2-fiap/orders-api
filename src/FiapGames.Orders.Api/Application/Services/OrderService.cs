@@ -118,6 +118,9 @@ public sealed class OrderService : IOrderService
     public async Task<PagedResult<LibraryItemResponse>> GetLibraryAsync(Guid userId, PagedRequest request, CancellationToken cancellationToken = default) =>
         await _repository.GetLibraryItemsByUserIdAsync(userId, request, cancellationToken);
 
+    public Task<bool> HasPurchasedAsync(Guid userId, Guid gameId, CancellationToken cancellationToken = default) =>
+        _repository.HasPurchasedAsync(userId, gameId, cancellationToken);
+
     public async Task<Result> RemoveFromLibraryAsync(Guid userId, Guid gameId, CancellationToken cancellationToken = default)
     {
         var item = await _repository.GetOwnedLibraryItemAsync(userId, gameId, cancellationToken);
