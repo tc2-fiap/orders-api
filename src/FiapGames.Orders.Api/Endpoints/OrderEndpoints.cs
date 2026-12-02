@@ -28,7 +28,7 @@ public static class OrderEndpoints
                 return Results.ValidationProblem(validation.ToDictionary());
 
             var userId = GetUserId(httpContext.User);
-            var bearerToken = httpContext.Request.Headers.Authorization.ToString().Replace("Bearer ", string.Empty);
+            var bearerToken = httpContext.GetAccessToken() ?? string.Empty;
 
             var result = await service.CreateAsync(userId, request, bearerToken, cancellationToken);
             return result.ToHttpResult(order => Results.Created($"/api/orders/{order.Id}", order));

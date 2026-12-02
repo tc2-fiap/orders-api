@@ -142,6 +142,8 @@ if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Swagger
     app.UseSwaggerUI();
 }
 
+// A write authenticated only by the session cookie must carry X-Requested-With (CSRF, notes.md 111).
+app.UseCookieCsrfProtection();
 app.UseAuthentication();
 app.UseAuthorization();
 
