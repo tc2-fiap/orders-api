@@ -60,6 +60,23 @@ public class OrdersApiIntegrationTests : IDisposable
     }
 
     [SkippableFact]
+    public async Task Metrics_are_public_and_count_a_created_order_without_exposing_who()
+    {
+        var user = Guid.NewGuid(); var game = Guid.NewGuid();
+        CatalogHas(game);
+        var created = await Player(user).PostAsJsonAsync("/api/orders", new { gameIds = new[] { game } });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+
+        var response = await Factory.CreateClient().GetAsync("/metrics");
+        var metrics = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Matches(@"fiapgames_orders_created_total [1-9]", metrics);
+        Assert.Contains("fiapgames_orders_settled_total{status=\"paid\"}", metrics);
+        Assert.DoesNotContain(user.ToString(), metrics);
+    }
+
+    [SkippableFact]
     public async Task Buying_a_game_twice_is_a_conflict_and_an_unknown_game_is_not_found()
     {
         var user = Guid.NewGuid(); var game = Guid.NewGuid();

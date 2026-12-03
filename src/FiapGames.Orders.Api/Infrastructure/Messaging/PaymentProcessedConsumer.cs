@@ -1,5 +1,6 @@
 using System.Text.Json;
 using FiapGames.Contracts;
+using FiapGames.Orders.Api.Application.Abstractions;
 using FiapGames.Orders.Api.Domain;
 using FiapGames.Orders.Api.Infrastructure.Persistence;
 using MassTransit;
@@ -13,13 +14,15 @@ public sealed class PaymentProcessedConsumer : IConsumer<PaymentProcessedEvent>
     private readonly OrdersDbContext _context;
     private readonly IPublishEndpoint _publishEndpoint;
     private readonly IOrderStatusBroadcaster _broadcaster;
+    private readonly IBusinessMetrics _metrics;
     private readonly ILogger<PaymentProcessedConsumer> _logger;
 
-    public PaymentProcessedConsumer(OrdersDbContext context, IPublishEndpoint publishEndpoint, IOrderStatusBroadcaster broadcaster, ILogger<PaymentProcessedConsumer> logger)
+    public PaymentProcessedConsumer(OrdersDbContext context, IPublishEndpoint publishEndpoint, IOrderStatusBroadcaster broadcaster, IBusinessMetrics metrics, ILogger<PaymentProcessedConsumer> logger)
     {
         _context = context;
         _publishEndpoint = publishEndpoint;
         _broadcaster = broadcaster;
+        _metrics = metrics;
         _logger = logger;
     }
 
@@ -74,6 +77,18 @@ public sealed class PaymentProcessedConsumer : IConsumer<PaymentProcessedEvent>
         await _context.SaveChangesAsync(context.CancellationToken);
 
         _broadcaster.Publish(order.Id, order.Status);
+
+        // Counted only here, after the transition really happened (the !applied branch returned above), so a
+        // redelivered event never inflates the numbers.
+        if (order.Status == OrderStatus.Paid)
+        {
+            _metrics.OrderSettled(OrderSettlement.Paid);
+            _metrics.OrderRevenue(order.TotalPrice);
+        }
+        else
+        {
+            _metrics.OrderSettled(OrderSettlement.Failed);
+        }
 
         _logger.LogInformation("Order {OrderId} transitioned to {Status}", message.OrderId, order.Status);
     }

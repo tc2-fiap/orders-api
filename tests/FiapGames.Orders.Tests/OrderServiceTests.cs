@@ -16,12 +16,13 @@ public class OrderServiceTests
     private readonly IOrderRepository _repository = Substitute.For<IOrderRepository>();
     private readonly ICatalogClient _catalogClient = Substitute.For<ICatalogClient>();
     private readonly IPublishEndpoint _publishEndpoint = Substitute.For<IPublishEndpoint>();
+    private readonly IBusinessMetrics _metrics = Substitute.For<IBusinessMetrics>();
     private readonly OrderService _sut;
 
     public OrderServiceTests()
     {
         var logger = Substitute.For<ILogger<OrderService>>();
-        _sut = new OrderService(_repository, _catalogClient, _publishEndpoint, logger);
+        _sut = new OrderService(_repository, _catalogClient, _publishEndpoint, _metrics, logger);
 
         _repository.GetConflictingGameIdsAsync(Arg.Any<Guid>(), Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(Array.Empty<Guid>());
@@ -45,6 +46,34 @@ public class OrderServiceTests
         await _repository.Received(1).AddAsync(Arg.Any<Order>(), Arg.Any<CancellationToken>());
         await _repository.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
         await _publishEndpoint.Received(1).Publish(Arg.Any<OrderPlacedEvent>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CreateAsync_WhenPersisted_CountsOneCreatedOrder()
+    {
+        var gameId = Guid.NewGuid();
+        _catalogClient.GetGameAsync(gameId, "token", Arg.Any<CancellationToken>()).Returns(new CatalogGame(gameId, 10m));
+
+        await _sut.CreateAsync(Guid.NewGuid(), new CreateOrderRequest([gameId]), "token");
+
+        _metrics.Received(1).OrderCreated();
+    }
+
+    [Fact]
+    public async Task CreateAsync_WhenRejected_DoesNotCountAnOrder()
+    {
+        var gameId = Guid.NewGuid();
+        _repository.GetConflictingGameIdsAsync(Arg.Any<Guid>(), Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new[] { gameId });
+        await _sut.CreateAsync(Guid.NewGuid(), new CreateOrderRequest([gameId]), "token");
+
+        var unknown = Guid.NewGuid();
+        _repository.GetConflictingGameIdsAsync(Arg.Any<Guid>(), Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<Guid>());
+        _catalogClient.GetGameAsync(unknown, "token", Arg.Any<CancellationToken>()).Returns((CatalogGame?)null);
+        await _sut.CreateAsync(Guid.NewGuid(), new CreateOrderRequest([unknown]), "token");
+
+        _metrics.DidNotReceive().OrderCreated();
     }
 
     [Fact]

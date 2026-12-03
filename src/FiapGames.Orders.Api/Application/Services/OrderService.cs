@@ -17,17 +17,20 @@ public sealed class OrderService : IOrderService
     private readonly IOrderRepository _repository;
     private readonly ICatalogClient _catalogClient;
     private readonly IPublishEndpoint _publishEndpoint;
+    private readonly IBusinessMetrics _metrics;
     private readonly ILogger<OrderService> _logger;
 
     public OrderService(
         IOrderRepository repository,
         ICatalogClient catalogClient,
         IPublishEndpoint publishEndpoint,
+        IBusinessMetrics metrics,
         ILogger<OrderService> logger)
     {
         _repository = repository;
         _catalogClient = catalogClient;
         _publishEndpoint = publishEndpoint;
+        _metrics = metrics;
         _logger = logger;
     }
 
@@ -97,6 +100,8 @@ public sealed class OrderService : IOrderService
             return Result.Failure<OrderResponse>(Error.Conflict(
                 "You already own or have a pending order for one of the requested games."));
         }
+
+        _metrics.OrderCreated();
 
         _logger.LogInformation("Order {OrderId} placed by {UserId} for {ItemCount} game(s) at total {TotalPrice}", order.Id, userId, order.Items.Count, order.TotalPrice);
 

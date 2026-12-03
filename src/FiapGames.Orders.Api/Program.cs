@@ -5,11 +5,13 @@ using FiapGames.Orders.Api.Endpoints;
 using FiapGames.Orders.Api.Infrastructure.Http;
 using FiapGames.Orders.Api.Infrastructure.Messaging;
 using FiapGames.Orders.Api.Infrastructure.Persistence;
+using FiapGames.Orders.Api.Infrastructure.Telemetry;
 using FiapGames.Shared.Infrastructure.Extensions;
 using FluentValidation;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
+using Prometheus;
 using Serilog;
 using Serilog.Formatting.Compact;
 
@@ -45,6 +47,7 @@ builder.Services.AddDbContext<OrdersDbContext>(options =>
 builder.Services.AddJwtAuthentication(builder.Configuration);
 builder.Services.AddGlobalExceptionHandling();
 
+builder.Services.AddSingleton<IBusinessMetrics, PrometheusBusinessMetrics>();
 builder.Services.AddScoped<IOrderRepository, OrderRepository>();
 builder.Services.AddScoped<IOrderService, OrderService>();
 builder.Services.AddSingleton<IOrderStatusBroadcaster, OrderStatusBroadcaster>();
@@ -130,6 +133,16 @@ using (var scope = app.Services.CreateScope())
     db.Database.Migrate();
 }
 
+// Prometheus request metrics (latency histogram, count by status code).
+// Deliberately the FIRST middleware, outside UseExceptionHandler: an unhandled
+// exception only becomes a 500 once the exception handler has run, so metrics
+// placed inside it never see that status and silently drop every 5xx -- found
+// by measurement (6 real 500s absent from the error-rate panel). It also runs
+// before authentication, so 401/403 are counted. The /metrics endpoint is
+// cluster-internal only: Kong has no route to it and a NetworkPolicy lets
+// only Prometheus reach this pod's port.
+app.UseHttpMetrics();
+
 app.UseExceptionHandler();
 
 app.UseSerilogRequestLogging();
@@ -160,6 +173,7 @@ static IResult GetVersion()
 }
 
 app.MapHealthChecks("/health");
+app.MapMetrics();
 app.MapGet("/version", GetVersion);
 
 app.MapOrderEndpoints(GetVersion);
